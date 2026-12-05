@@ -79,6 +79,18 @@ Lambda の権限が Resource = "*" になっているのを見て、すべての
 - どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
 - やったこと：
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
+  - 動作：2026-12-05 12:49（JST。ログの時刻は UTC の 03:49）に画面から1問送り、回答を確認した。モデルは us.amazon.nova-lite-v1:0、入力15・出力307トークン（合計322）、stopReason は end_turn。Lambda の実行時間は 6,143 ms（課金対象 6,502 ms）、起動時間 358 ms、メモリは 128 MB 中 90 MB。表示したログに Switching の行はなく、自分のアカウントの Bedrock で回答した。同じ会話で2問続けると、入力は 342、671 トークンに増えた（出力は 300、153）。
+  - 公開範囲：画面（CloudFront）は、URL を知っていれば誰でもログイン画面まで開ける。ログインできるのは allowed_emails に書いた1件のアドレスだけで、サインアップはできない（cognito.tf の allow_admin_create_user_only = true。画面にも新規登録のタブは無かった）。API の POST は Cognito のトークンが必要で、ログインせずに呼ぶと 401 になった。OPTIONS（ブラウザの事前確認）だけは認証なし。ログインしないと質問は送れない。
+  - 構成（terraform state list の resource は36個。ほかに data が8個）：
+    - 画面の配信：aws_cloudfront_distribution、aws_cloudfront_origin_access_control
+    - 画面ファイルの保存：aws_s3_bucket.website と、その設定・aws_s3_object
+    - 認証：aws_cognito_user_pool、aws_cognito_user_pool_client、aws_cognito_user
+    - API の入口：aws_api_gateway_*、aws_lambda_permission
+    - アプリの処理：aws_lambda_function.chat、aws_iam_role と権限
+    - 回答の生成：Amazon Bedrock（リソースは作らず、Lambda の権限と環境変数 MODEL_ID で呼び出す）
+    - ログ：aws_cloudwatch_log_group
+    - このほかに、state 保存用の S3 バケットをスクリプトで作成した
+  - 月額試算（推論のみ、無料利用枠を引く前）：前提は 10人 × 1日10回 × 30日 ＝ 3,000問／月、1会話は3問（＝1,000会話）。実測した3問の会話では、入力の合計 1,028・出力の合計 760 トークン。単価は Amazon Bedrock の料金ページ（2026-12-05 確認、米国東部、Standard、Nova Lite）の入力 USD 0.06・出力 USD 0.24（100万トークンあたり）。入力 1,028,000 トークンで USD 0.062、出力 760,000 トークンで USD 0.182、合計 約 USD 0.24／月。参考として、全部が1問だけの会話（入力15・出力307）なら約 USD 0.22。会話が長くなるほど入力が増える。Lambda・API Gateway・CloudFront・S3・CloudWatch Logs などの料金は含まない。無料利用枠の条件は確認していない。
 - AI ツールを使った箇所と、自分で確かめた範囲：
 - 気づき・疑問：
 
